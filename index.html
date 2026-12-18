@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QC Weight Variance Calculator</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+      --primary: #1e40af;
+      --primary-hover: #1d4ed8;
+      --input-red: #dc2626;
+      --input-bg: #fef2f2;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --warn-bg: #fee2e2;
+      --warn-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+    body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
+    .container { max-width: 960px; margin: 0 auto; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 6px; margin-bottom: -1px; position: relative; z-index: 2; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 10px 20px;
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      background: #e5e7eb;
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background 0.15s;
+    }
+    .tab-btn.active {
+      background: var(--card);
+      color: var(--primary);
+      border-top: 3px solid var(--primary);
+      padding-top: 8px;
+    }
+    .badge-count {
+      background: var(--primary);
+      color: #fff;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 0 8px 8px 8px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    h2 { margin: 0 0 14px 0; font-size: 18px; color: #111827; }
+
+    /* Main Table */
+    table.sheet {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+    table.sheet th, table.sheet td {
+      border: 1px solid #9ca3af;
+      padding: 9px 12px;
+      text-align: center;
+    }
+    table.sheet th {
+      background: #f3f4f6;
+      font-weight: 700;
+      color: #111827;
+    }
+    table.sheet td.label {
+      text-align: left;
+      font-weight: 700;
+      background: #f9fafb;
+      width: 36%;
+    }
+    table.sheet td.calc {
+      font-weight: 600;
+      color: #111827;
+      background: #ffffff;
+    }
+    table.sheet input {
+      width: 100%;
+      border: 1px solid #fca5a5;
+      background: var(--input-bg);
+      color: var(--input-red);
+      font-weight: 700;
+      font-size: 14px;
+      text-align: center;
+      padding: 6px 8px;
+      border-radius: 4px;
+      outline: none;
+    }
+    table.sheet input:focus {
+      border-color: var(--input-red);
+      box-shadow: 0 0 0 2px rgba(220,38,38,0.18);
+    }
+
+    .var-ok { background: var(--ok-bg) !important; color: var(--ok-text) !important; }
+    .var-warn { background: var(--warn-bg) !important; color: var(--warn-text) !important; }
+
+    /* Comment Box */
+    .comment-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 16px;
+    }
+    .comment-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .comment-header strong { font-size: 13px; color: #374151; }
+    .comment-box textarea {
+      width: 100%;
+      min-height: 70px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      color: #0f172a;
+      resize: vertical;
+      background: #fff;
+    }
+
+    /* Buttons */
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      padding: 9px 15px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: #15803d; color: #fff; }
+    .btn-secondary { background: #4b5563; color: #fff; }
+    .btn-danger { background: #b91c1c; color: #fff; }
+    .btn-outline { background: #fff; color: #374151; border: 1px solid var(--border); }
+
+    .checkbox-label { font-size: 13px; color: #374151; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+
+    /* Excel-like Saved Log Table */
+    .log-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid #9ca3af;
+      border-radius: 4px;
+    }
+    table.excel-log {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    table.excel-log th, table.excel-log td {
+      border: 1px solid #cbd5e1;
+      padding: 7px 9px;
+      text-align: center;
+    }
+    table.excel-log th {
+      background: #1f2937;
+      color: #fff;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+    }
+    table.excel-log tr:nth-child(even) td { background: #f8fafc; }
+    table.excel-log td.text-left { text-align: left; white-space: normal; min-width: 220px; }
+    .empty-state { text-align: center; padding: 28px; color: var(--muted); font-size: 14px; }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #111827;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; }
+
+    /* Inline Confirmation Bar (avoids browser confirm()) */
+    .confirm-bar {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .confirm-bar.show { display: flex; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('calc')">1. Weight Calculator</button>
+      <button class="tab-btn" onclick="switchTab('log')">2. Saved Records (Excel) <span class="badge-count" id="recordCount">0</span></button>
+    </div>
+
+    <div class="card">
+      <!-- TAB 1: Calculator -->
+      <div id="tab-calc" class="tab-panel active">
+        <h2>QC Weight Variance Check</h2>
+        <p style="font-size:12px;color:var(--muted);margin:-8px 0 12px 0;">Red fields = QC Input | Black fields = Auto-calculated (LBS = KGS × 2.205, Threshold = ±3%)</p>
+
+        <table class="sheet">
+          <thead>
+            <tr>
+              <th style="text-align:left;">ITEM#</th>
+              <th colspan="2">
+                <input type="text" id="itemNo" value="01711WASH02U" oninput="calculate()" placeholder="Enter ITEM#" />
+              </th>
+            </tr>
+            <tr>
+              <th style="text-align:left;">DESCRIPTION</th>
+              <th>NET WEIGHT</th>
+              <th>GROSS WEIGHT</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="label">TECH-SHEET (KGS)</td>
+              <td><input type="number" step="0.01" id="tsNwKg" value="13.00" oninput="calculate()" /></td>
+              <td><input type="number" step="0.01" id="tsGwKg" value="16.50" oninput="calculate()" /></td>
+            </tr>
+            <tr>
+              <td class="label">TECH-SHEET (LBS)</td>
+              <td class="calc" id="tsNwLb">28.67</td>
+              <td class="calc" id="tsGwLb">36.38</td>
+            </tr>
+            <tr>
+              <td class="label">CARTON (KGS)</td>
+              <td><input type="number" step="0.01" id="ctNwKg" value="13.00" oninput="calculate()" /></td>
+              <td><input type="number" step="0.01" id="ctGwKg" value="16.50" oninput="calculate()" /></td>
+            </tr>
+            <tr>
+              <td class="label">CARTON (LBS)</td>
+              <td class="calc" id="ctNwLb">28.67</td>
+              <td class="calc" id="ctGwLb">36.38</td>
+            </tr>
+            <tr>
+              <td class="label">ACTUAL (KGS)</td>
+              <td><input type="number" step="0.01" id="acNwKg" value="11.00" oninput="calculate()" /></td>
+              <td><input type="number" step="0.01" id="acGwKg" value="14.50" oninput="calculate()" /></td>
+            </tr>
+            <tr>
+              <td class="label">ACTUAL (LBS)</td>
+              <td class="calc" id="acNwLb">24.26</td>
+              <td class="calc" id="acGwLb">31.97</td>
+            </tr>
+            <tr>
+              <td class="label">VAR %</td>
+              <td class="calc" id="varNw">-15.38%</td>
+              <td class="calc" id="varGw">-12.12%</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="comment-box">
+          <div class="comment-header">
+            <strong>Comment (if |VAR%| &gt; 3%):</strong>
+            <label class="checkbox-label">
+              <input type="checkbox" id="includeItemPrefix" checked onchange="calculate()" />
+              Include ITEM# prefix
+            </label>
+          </div>
+          <textarea id="commentOutput" readonly></textarea>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="copyComment()">Copy Comment</button>
+          <button class="btn btn-success" onclick="saveRecord()">Save to Excel Tab</button>
+          <button class="btn btn-outline" onclick="loadSample()">Reset Sample</button>
+          <button class="btn btn-outline" onclick="clearInputs()">Clear</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: Saved Excel-like Log -->
+      <div id="tab-log" class="tab-panel">
+        <div class="log-toolbar">
+          <h2 style="margin:0;">Saved Records (Excel View)</h2>
+          <div class="btn-row">
+            <button class="btn btn-success" onclick="exportCSV()">Export CSV (Excel)</button>
+            <button class="btn btn-danger" onclick="promptClearAll()">Clear All</button>
+          </div>
+        </div>
+
+        <!-- Inline confirmation banner -->
+        <div id="confirmClearBar" class="confirm-bar">
+          <span>Are you sure you want to delete all saved records?</span>
+          <button class="btn btn-danger" style="padding:5px 10px;font-size:12px;" onclick="confirmClearAll()">Yes, Clear All</button>
+          <button class="btn btn-outline" style="padding:5px 10px;font-size:12px;" onclick="cancelClearAll()">Cancel</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="excel-log" id="logTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Date/Time</th>
+                <th>ITEM#</th>
+                <th>TS NW (KGS)</th>
+                <th>TS NW (LBS)</th>
+                <th>TS GW (KGS)</th>
+                <th>TS GW (LBS)</th>
+                <th>CT NW (KGS)</th>
+                <th>CT GW (KGS)</th>
+                <th>ACT NW (KGS)</th>
+                <th>ACT NW (LBS)</th>
+                <th>ACT GW (KGS)</th>
+                <th>ACT GW (LBS)</th>
+                <th>VAR NW %</th>
+                <th>VAR GW %</th>
+                <th>Comment</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="logBody"></tbody>
+          </table>
+          <div id="emptyState" class="empty-state">No records saved yet. Go to Tab 1 and click "Save to Excel Tab".</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const KG_TO_LB = 2.205;
+    const STORAGE_KEY = 'qc_weight_variance_records_v1';
+
+    /**
+     * Displays a transient toast notification at bottom-right.
+     */
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    /**
+     * Switches between Tab 1 (Calculator) and Tab 2 (Saved Records).
+     */
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach((btn, idx) => {
+        btn.classList.toggle('active', (tab === 'calc' && idx === 0) || (tab === 'log' && idx === 1));
+      });
+      document.getElementById('tab-calc').classList.toggle('active', tab === 'calc');
+      document.getElementById('tab-log').classList.toggle('active', tab === 'log');
+      if (tab === 'log') {
+        cancelClearAll();
+        renderRecords();
+      }
+    }
+
+    function getVal(id) {
+      const v = parseFloat(document.getElementById(id).value);
+      return isNaN(v) ? 0 : v;
+    }
+
+    function toLb(kg) {
+      return (kg * KG_TO_LB).toFixed(2);
+    }
+
+    /**
+     * Performs all LBS conversions, VAR % calculations, badge coloring,
+     * and generates the English comment text.
+     */
+    function calculate() {
+      const itemNo = document.getElementById('itemNo').value.trim();
+      const tsNwKg = getVal('tsNwKg');
+      const tsGwKg = getVal('tsGwKg');
+      const ctNwKg = getVal('ctNwKg');
+      const ctGwKg = getVal('ctGwKg');
+      const acNwKg = getVal('acNwKg');
+      const acGwKg = getVal('acGwKg');
+
+      const tsNwLb = toLb(tsNwKg);
+      const tsGwLb = toLb(tsGwKg);
+      const ctNwLb = toLb(ctNwKg);
+      const ctGwLb = toLb(ctGwKg);
+      const acNwLb = toLb(acNwKg);
+      const acGwLb = toLb(acGwKg);
+
+      document.getElementById('tsNwLb').textContent = tsNwLb;
+      document.getElementById('tsGwLb').textContent = tsGwLb;
+      document.getElementById('ctNwLb').textContent = ctNwLb;
+      document.getElementById('ctGwLb').textContent = ctGwLb;
+      document.getElementById('acNwLb').textContent = acNwLb;
+      document.getElementById('acGwLb').textContent = acGwLb;
+
+      const varNwVal = tsNwKg > 0 ? ((acNwKg - tsNwKg) / tsNwKg) * 100 : 0;
+      const varGwVal = tsGwKg > 0 ? ((acGwKg - tsGwKg) / tsGwKg) * 100 : 0;
+
+      const varNwEl = document.getElementById('varNw');
+      const varGwEl = document.getElementById('varGw');
+
+      varNwEl.textContent = varNwVal.toFixed(2) + '%';
+      varGwEl.textContent = varGwVal.toFixed(2) + '%';
+
+      varNwEl.className = 'calc ' + (Math.abs(varNwVal) > 3 ? 'var-warn' : 'var-ok');
+      varGwEl.className = 'calc ' + (Math.abs(varGwVal) > 3 ? 'var-warn' : 'var-ok');
+
+      const prefix = document.getElementById('includeItemPrefix').checked && itemNo ? itemNo + ': ' : '';
+      const lines = [];
+      if (Math.abs(varGwVal) > 3) {
+        lines.push(`${prefix}Please help update TS to GW accordingly: ${acGwKg.toFixed(2)} KGS / ${acGwLb} LBS`);
+      }
+      if (Math.abs(varNwVal) > 3) {
+        lines.push(`${prefix}Please help update TS to NW accordingly: ${acNwKg.toFixed(2)} KGS / ${acNwLb} LBS`);
+      }
+      const commentText = lines.length
+        ? lines.join('\n')
+        : `${prefix}Weight variance is within ±3% tolerance. No update needed.`;
+
+      document.getElementById('commentOutput').value = commentText;
+
+      return {
+        timestamp: new Date().toLocaleString(),
+        itemNo,
+        tsNwKg: tsNwKg.toFixed(2), tsNwLb,
+        tsGwKg: tsGwKg.toFixed(2), tsGwLb,
+        ctNwKg: ctNwKg.toFixed(2), ctGwKg: ctGwKg.toFixed(2),
+        acNwKg: acNwKg.toFixed(2), acNwLb,
+        acGwKg: acGwKg.toFixed(2), acGwLb,
+        varNw: varNwVal.toFixed(2) + '%',
+        varGw: varGwVal.toFixed(2) + '%',
+        comment: commentText.replace(/\n/g, ' | ')
+      };
+    }
+
+    /**
+     * Copies comment textarea text to clipboard using execCommand for iframe compatibility.
+     */
+    function copyComment() {
+      const textarea = document.getElementById('commentOutput');
+      if (!textarea.value) return;
+      try {
+        textarea.focus();
+        textarea.select();
+        textarea.setSelectionRange(0, 99999);
+        document.execCommand('copy');
+        showToast('Comment copied!');
+      } catch (e) {
+        showToast('Could not auto-copy. Please press Ctrl+C.');
+      }
+    }
+
+    function loadRecords() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function updateBadge() {
+      document.getElementById('recordCount').textContent = loadRecords().length;
+    }
+
+    function saveRecord() {
+      const rec = calculate();
+      if (!rec.itemNo) {
+        showToast('Please enter ITEM# first.');
+        return;
+      }
+      const records = loadRecords();
+      records.push(rec);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      } catch (e) {
+        showToast('Storage quota exceeded.');
+        return;
+      }
+      updateBadge();
+      showToast(`Saved ${rec.itemNo} to Excel tab!`);
+    }
+
+    function renderRecords() {
+      const records = loadRecords();
+      const tbody = document.getElementById('logBody');
+      const empty = document.getElementById('emptyState');
+      tbody.innerHTML = '';
+      if (!records.length) {
+        empty.style.display = 'block';
+        return;
+      }
+      empty.style.display = 'none';
+      records.forEach((r, i) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${i + 1}</td>
+          <td>${r.timestamp}</td>
+          <td><strong>${r.itemNo}</strong></td>
+          <td>${r.tsNwKg}</td>
+          <td>${r.tsNwLb}</td>
+          <td>${r.tsGwKg}</td>
+          <td>${r.tsGwLb}</td>
+          <td>${r.ctNwKg}</td>
+          <td>${r.ctGwKg}</td>
+          <td>${r.acNwKg}</td>
+          <td>${r.acNwLb}</td>
+          <td>${r.acGwKg}</td>
+          <td>${r.acGwLb}</td>
+          <td class="${Math.abs(parseFloat(r.varNw)) > 3 ? 'var-warn' : 'var-ok'}">${r.varNw}</td>
+          <td class="${Math.abs(parseFloat(r.varGw)) > 3 ? 'var-warn' : 'var-ok'}">${r.varGw}</td>
+          <td class="text-left">${r.comment}</td>
+          <td><button class="btn btn-danger" style="padding:4px 8px;font-size:11px;" onclick="deleteRecord(${i})">Delete</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function deleteRecord(idx) {
+      const records = loadRecords();
+      records.splice(idx, 1);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      updateBadge();
+      renderRecords();
+      showToast('Record deleted.');
+    }
+
+    function promptClearAll() {
+      if (!loadRecords().length) {
+        showToast('No records to clear.');
+        return;
+      }
+      document.getElementById('confirmClearBar').classList.add('show');
+    }
+
+    function cancelClearAll() {
+      document.getElementById('confirmClearBar').classList.remove('show');
+    }
+
+    function confirmClearAll() {
+      localStorage.removeItem(STORAGE_KEY);
+      cancelClearAll();
+      updateBadge();
+      renderRecords();
+      showToast('All records cleared.');
+    }
+
+    /**
+     * Exports saved records as a UTF-8 BOM encoded CSV file for Excel.
+     */
+    function exportCSV() {
+      const records = loadRecords();
+      if (!records.length) {
+        showToast('No records to export.');
+        return;
+      }
+      const headers = [
+        'Date/Time', 'ITEM#', 'TS NW (KGS)', 'TS NW (LBS)', 'TS GW (KGS)', 'TS GW (LBS)',
+        'CT NW (KGS)', 'CT GW (KGS)', 'ACT NW (KGS)', 'ACT NW (LBS)', 'ACT GW (KGS)', 'ACT GW (LBS)',
+        'VAR NW %', 'VAR GW %', 'Comment'
+      ];
+      const rows = records.map(r => [
+        r.timestamp, r.itemNo, r.tsNwKg, r.tsNwLb, r.tsGwKg, r.tsGwLb,
+        r.ctNwKg, r.ctGwKg, r.acNwKg, r.acNwLb, r.acGwKg, r.acGwLb,
+        r.varNw, r.varGw, r.comment
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `QC_Weight_Variance_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported CSV for Excel!');
+    }
+
+    function loadSample() {
+      document.getElementById('itemNo').value = '01711WASH02U';
+      document.getElementById('tsNwKg').value = '13.00';
+      document.getElementById('tsGwKg').value = '16.50';
+      document.getElementById('ctNwKg').value = '13.00';
+      document.getElementById('ctGwKg').value = '16.50';
+      document.getElementById('acNwKg').value = '11.00';
+      document.getElementById('acGwKg').value = '14.50';
+      calculate();
+    }
+
+    function clearInputs() {
+      ['itemNo', 'tsNwKg', 'tsGwKg', 'ctNwKg', 'ctGwKg', 'acNwKg', 'acGwKg'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      calculate();
+    }
+
+    // Initialize on load
+    calculate();
+    updateBadge();
+  </script>
+</body>
+</html>
